@@ -4,7 +4,6 @@ import CoreData
 struct ChatbotView: View {
     @StateObject private var vm = ChatViewModel(
         context: PersistenceController.shared.container.viewContext,
-        currency: "USD"
     )
     @FocusState private var focused: Bool
     
@@ -52,6 +51,9 @@ struct ChatbotView: View {
                     },
                     focused: _focused
                 )
+            }
+            .onTapGesture {
+                focused = false
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle("AI Chat")

@@ -78,7 +78,10 @@ struct SettingsView: View {
                     Button(role: .destructive) {
                         showDeleteConfirm = true
                     } label: {
-                        Label("Xóa tất cả giao dịch", systemImage: "trash.fill")
+                        HStack {
+                            Text("Xóa tất cả dữ liệu")
+                            Spacer()
+                        }
                     }
                 } header: {
                     Text("Dữ liệu")
@@ -102,24 +105,35 @@ struct SettingsView: View {
                     Text("Hướng dẫn")
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(Color(.systemGroupedBackground))
             .navigationTitle("Settings")
+
+            // ✅ ONLY ONE DIALOG
             .confirmationDialog(
-                "Xóa tất cả \(expenses.count) giao dịch?",
-                isPresented: $showDeleteConfirm
+                "Bạn chắc chắn muốn xoá tất cả?",
+                isPresented: $showDeleteConfirm,
+                titleVisibility: .visible
             ) {
                 Button("Xóa tất cả", role: .destructive) {
+
+                    // delete expenses
                     expenses.forEach { ctx.delete($0) }
-                    PersistenceController.shared.save()
+                    try? ctx.save()
+
+                    // reset all stored data
+                    UserDefaults.standard.set(0, forKey: "monthly_budget")
+                    UserDefaults.standard.set(0, forKey: "weekly_budget")
+                    UserDefaults.standard.set(0, forKey: "total_saving")
                 }
+
+                Button("Huỷ", role: .cancel) {}
+
             } message: {
-                Text("Hành động này không thể hoàn tác.")
+                Text("Tất cả dữ liệu sẽ bị xoá vĩnh viễn.")
             }
         }
     }
 
-    // MARK: - Safe formatter
+    // MARK: - Formatter
     private func formatAmount(_ value: Double) -> String {
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
@@ -130,7 +144,6 @@ struct SettingsView: View {
 }
 
 // MARK: - Info Row
-
 struct InfoRow: View {
     let title: String
     let value: String

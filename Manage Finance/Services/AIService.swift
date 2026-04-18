@@ -75,6 +75,121 @@ final class AIService {
         )
     }
     
+    // MARK: - Parse Budget
+
+    func parseBudget(from text: String) async throws -> Double? {
+        
+        let systemPrompt = """
+        Extract ONLY the budget amount from the user input.
+
+        Rules:
+        - If input contains $ → return USD value
+        - If no $ → assume VND (k=1000, m=1000000)
+        - If no budget mentioned → return 0
+
+        Examples:
+        "budget 1000" → 1000
+        "$500" → 500
+        "ngân sách 2 triệu" → 2000000
+        "budget tháng này 800" → 800
+
+        Return ONLY a number. No text.
+        """
+
+        let messages: [[String: String]] = [
+            ["role": "system", "content": systemPrompt],
+            ["role": "user", "content": text]
+        ]
+
+        let raw = try await callAPI(messages: messages, maxTokens: 50)
+
+        let clean = raw
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "```", with: "")
+
+        return Double(clean)
+    }
+
+    func parseBudgetWithPeriod(from text: String) async throws -> (amount: Double, period: String)? {
+        
+        let systemPrompt = """
+        Extract budget amount AND period from user input.
+
+        Period rules:
+        - "week", "tuần" → weekly
+        - "month", "tháng" → monthly
+        - If not specified → monthly
+
+        Amount rules:
+        - $ = USD
+        - no $ = VND (k=1000, m=1000000)
+
+        Examples:
+        "budget 500" → {"amount": 500, "period": "monthly"}
+        "budget week 200" → {"amount": 200, "period": "weekly"}
+        "ngân sách tuần 2 triệu" → {"amount": 2000000, "period": "weekly"}
+
+        Return ONLY JSON:
+        {"amount": number, "period": "weekly|monthly"}
+        """
+
+        let messages: [[String: String]] = [
+            ["role": "system", "content": systemPrompt],
+            ["role": "user", "content": text]
+        ]
+
+        let raw = try await callAPI(messages: messages, maxTokens: 100)
+
+        let clean = raw
+            .replacingOccurrences(of: "```json", with: "")
+            .replacingOccurrences(of: "```", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        guard let data = clean.data(using: .utf8),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let amount = json["amount"] as? Double ?? (json["amount"] as? Int).map(Double.init),
+              let period = json["period"] as? String
+        else {
+            return nil
+        }
+
+        return (amount, period)
+    }
+    
+    // MARK: - Parse Saving
+
+    func parseSaving(from text: String) async throws -> Double? {
+
+        let systemPrompt = """
+        Extract saving amount from user input.
+
+        Rules:
+        - $ = USD
+        - no $ = VND (k=1000, m=1000000)
+        - if not saving → return 0
+
+        Examples:
+        "save 200" → 200
+        "saving $100" → 100
+        "tiết kiệm 2 triệu" → 2000000
+
+        Return ONLY number.
+        """
+
+        let messages: [[String: String]] = [
+            ["role": "system", "content": systemPrompt],
+            ["role": "user", "content": text]
+        ]
+
+        let raw = try await callAPI(messages: messages, maxTokens: 50)
+
+        let clean = raw
+            .replacingOccurrences(of: "```", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        return Double(clean.filter { "0123456789.".contains($0) })
+    }
+    
     // MARK: - Chatbot response
     
     func chat(question: String, expenses: [ExpenseEntity], currency: String) async throws -> String {
